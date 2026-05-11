@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Solar System: Thai Edition</title>
+    <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;700&display=swap" rel="stylesheet">
+    <style>
+        :root { --aurora: #00ff9d; --bg: #02060c; --error: #ff4d4d; }
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+        body, html { margin: 0; padding: 0; height: 100%; background: var(--bg); font-family: 'Kanit', sans-serif; color: white; overflow: hidden; }
+
+        .universe { position: fixed; inset: 0; z-index: -1; background: radial-gradient(circle at center, #0a192f 0%, #02060c 100%); }
+        
+        #game-view { display: flex; flex-direction: column; height: 100vh; width: 100vw; position: relative; }
+
+        /* ชื่อเกมที่เป็นพื้นหลัง */
+        .bg-game-title {
+            position: absolute;
+            top: 45%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 80px;
+            font-weight: 700;
+            color: rgba(255, 255, 255, 0.03);
+            white-space: nowrap;
+            pointer-events: none;
+            z-index: 0;
+            letter-spacing: 10px;
+        }
+
+        .space-container { flex: 1; display: flex; justify-content: center; align-items: center; position: relative; overflow: hidden; z-index: 1; }
+        #orbit-scaler { position: relative; width: 350px; height: 350px; display: flex; justify-content: center; align-items: center; }
+
+        .sun { width: 35px; height: 35px; border-radius: 50%; background: radial-gradient(circle, #fff, #ffdf00, #ff4500); box-shadow: 0 0 20px orange; z-index: 10; }
+        .orbit { position: absolute; border: 1px solid rgba(255,255,255,0.08); border-radius: 50%; pointer-events: none; }
+
+        .slot { 
+            position: absolute; width: 36px; height: 36px; 
+            border: 1.5px dashed rgba(255,255,255,0.4); border-radius: 50%;
+            background: rgba(0,0,0,0.85); display: flex; align-items: center; justify-content: center;
+            font-size: 18px; cursor: pointer; z-index: 20; transform: translate(-50%, -50%);
+            pointer-events: auto;
+        }
+        .slot.highlight { border-color: var(--aurora); box-shadow: 0 0 10px var(--aurora); background: rgba(0,255,157,0.15); }
+
+        /* ขนาดวงโคจร */
+        .o1 { width: 70px; height: 70px; }   .o2 { width: 110px; height: 110px; }
+        .o3 { width: 150px; height: 150px; } .o4 { width: 190px; height: 190px; }
+        .o5 { width: 230px; height: 230px; } .o6 { width: 270px; height: 270px; }
+        .o7 { width: 310px; height: 310px; } .o8 { width: 350px; height: 350px; }
+
+        .sidebar { background: rgba(5, 11, 22, 0.98); border-top: 1.5px solid var(--aurora); padding: 12px; display: flex; flex-direction: column; align-items: center; z-index: 10; }
+        #status { font-size: 13px; color: var(--aurora); margin-bottom: 8px; }
+        #planet-list { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; width: 100%; max-width: 450px; }
+        .planet-card { padding: 10px 2px; background: rgba(255,255,255,0.05); border-radius: 8px; border: 1px solid rgba(255,255,255,0.1); text-align: center; font-size: 11px; cursor: pointer; }
+        .planet-card .emoji { font-size: 16px; display: block; margin-bottom: 2px; }
+        .planet-card.selected { background: var(--aurora); color: black; border-color: white; font-weight: bold; }
+        .planet-card.placed { opacity: 0.1; pointer-events: none; filter: grayscale(1); }
+
+        .btn-action { 
+            width: 80%; max-width: 250px; margin-top: 12px; padding: 12px; border-radius: 25px; 
+            background: var(--aurora); border: none; font-weight: bold; font-family: 'Kanit'; 
+            font-size: 16px; box-shadow: 0 0 10px var(--aurora); cursor: pointer;
+        }
+
+        /* Overlays */
+        .overlay { position: fixed; inset: 0; z-index: 1000; background: rgba(0,0,0,0.95); display: none; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 20px; }
+        .overlay.active { display: flex; }
+        
+        .game-title { font-size: 48px; font-weight: 700; color: white; text-shadow: 0 0 20px var(--aurora); margin: 0; }
+        .game-subtitle { color: var(--aurora); font-size: 14px; letter-spacing: 5px; margin-bottom: 30px; }
+
+        /* เอฟเฟกต์ Particle */
+        .particle { position: fixed; pointer-events: none; z-index: 2000; border-radius: 50%; }
+    </style>
+</head>
+<body>
+
+    <div class="universe"></div>
+
+    <div id="start-screen" class="overlay active">
+        <h1 class="game-title">ระบบสุริยะ</h1>
+        <div class="game-subtitle">SOLAR SYSTEM</div>
+        <p style="font-size: 14px; opacity: 0.8;">ภารกิจ: จัดวางดวงดาวตามระยะห่างจากดวงอาทิตย์</p>
+        <button class="btn-action" onclick="closeOverlay('start-screen')">เข้าสู่ภารกิจ</button>
+    </div>
+
+    <div id="wrong-screen" class="overlay">
+        <h2 style="color:var(--error); font-size: 32px;">วางตำแหน่งไม่ถูก!</h2>
+        <p>ดวงดาวยังอยู่ในวงโคจรที่ไม่ถูกต้อง<br>โปรดตรวจสอบใหม่อีกครั้ง</p>
+        <button class="btn-action" style="background:var(--error); box-shadow: 0 0 15px var(--error);" onclick="resetGame()">ลองใหม่อีกครั้ง</button>
+    </div>
+
+    <div id="win-screen" class="overlay">
+        <h1 style="color:var(--aurora); font-size: 40px;">ภารกิจสำเร็จ!</h1>
+        <p style="font-size: 18px;">คุณจัดเรียงดวงดาวได้ถูกต้องทั้งหมด</p>
+        <button class="btn-action" onclick="stopWinEffect()">สำเร็จ</button>
+    </div>
+
+    <div id="game-view">
+        <div class="bg-game-title">ระบบสุริยะ</div>
+        <div class="space-container">
+            <div id="orbit-scaler">
+                <div class="sun"></div>
+                <div class="orbit o1"><div class="slot" data-orb="1" style="left:85%; top:15%"></div></div>
+                <div class="orbit o2"><div class="slot" data-orb="2" style="left:15%; top:15%"></div></div>
+                <div class="orbit o3"><div class="slot" data-orb="3" style="left:50%; top:100%"></div></div>
+                <div class="orbit o4"><div class="slot" data-orb="4" style="left:0%; top:50%"></div></div>
+                <div class="orbit o5"><div class="slot" data-orb="5" style="left:90%; top:80%"></div></div>
+                <div class="orbit o6"><div class="slot" data-orb="6" style="left:10%; top:80%"></div></div>
+                <div class="orbit o7"><div class="slot" data-orb="7" style="left:100%; top:50%"></div></div>
+                <div class="orbit o8"><div class="slot" data-orb="8" style="left:50%; top:0%"></div></div>
+            </div>
+        </div>
+
+        <div class="sidebar">
+            <div id="status">👉 เลือกดวงดาวด้านล่าง</div>
+            <div id="planet-list"></div>
+            <button id="check-btn" class="btn-action" onclick="checkFinal()" disabled>ส่งคำตอบ</button>
+        </div>
+    </div>
+
+    <script>
+        const planetData = [
+            { id: 'p1', name: 'พุธ', emj: '🌑', order: 1 },
+            { id: 'p2', name: 'ศุกร์', emj: '🌕', order: 2 },
+            { id: 'p3', name: 'โลก', emj: '🌏', order: 3 },
+            { id: 'p4', name: 'อังคาร', emj: '🔴', order: 4 },
+            { id: 'p5', name: 'พฤหัส', emj: '🟠', order: 5 },
+            { id: 'p6', name: 'เสาร์', emj: '🪐', order: 6 },
+            { id: 'p7', name: 'ยูเรนัส', emj: '💠', order: 7 },
+            { id: 'p8', name: 'เนปจูน', emj: '🔵', order: 8 }
+        ];
+
+        let selectedId = null;
+        let boardState = {};
+        let fireworkTimer = null;
+
+        function resizeGame() {
+            const container = document.querySelector('.space-container');
+            const scaler = document.getElementById('orbit-scaler');
+            const scale = Math.min((container.offsetWidth - 40) / 350, (container.offsetHeight - 40) / 350, 1.4);
+            scaler.style.transform = `scale(${scale})`;
+        }
+
+        window.addEventListener('resize', resizeGame);
+
+        function init() {
+            const list = document.getElementById('planet-list');
+            list.innerHTML = '';
+            [...planetData].sort(() => Math.random() - 0.5).forEach(p => {
+                const card = document.createElement('div');
+                card.className = 'planet-card';
+                card.id = p.id;
+                card.innerHTML = `<span class="emoji">${p.emj}</span>${p.name}`;
+                card.onclick = () => selectPlanet(p.id);
+                list.appendChild(card);
+            });
+
+            document.querySelectorAll('.slot').forEach(slot => {
+                slot.onclick = () => handleSlotClick(parseInt(slot.dataset.orb));
+            });
+            resizeGame();
+        }
+
+        function selectPlanet(id) {
+            if (selectedId) document.getElementById(selectedId).classList.remove('selected');
+            selectedId = id;
+            document.getElementById(id).classList.add('selected');
+            document.getElementById('status').innerText = "เลือกตำแหน่งที่จะวาง";
+            document.querySelectorAll('.slot').forEach(s => s.classList.add('highlight'));
+        }
+
+        function handleSlotClick(orbitNum) {
+            if (!selectedId) return;
+            const p = planetData.find(item => item.id === selectedId);
+            const slot = document.querySelector(`.slot[data-orb="${orbitNum}"]`);
+
+            if (boardState[orbitNum]) {
+                document.getElementById(boardState[orbitNum]).classList.remove('placed');
+            }
+
+            boardState[orbitNum] = selectedId;
+            slot.innerHTML = p.emj;
+            slot.style.borderStyle = 'solid';
+            
+            document.getElementById(selectedId).classList.add('placed');
+            document.getElementById(selectedId).classList.remove('selected');
+            
+            selectedId = null;
+            document.querySelectorAll('.slot').forEach(s => s.classList.remove('highlight'));
+            
+            const total = Object.keys(boardState).length;
+            document.getElementById('status').innerText = `วางแล้ว ${total}/8 ดวง`;
+            document.getElementById('check-btn').disabled = total < 8;
+        }
+
+        // เอฟเฟกต์ฟุ้งกระจาย (ทำงานต่อเนื่อง)
+        function spawnParticle() {
+            const colors = ['#00ff9d', '#ffdf00', '#ff4500', '#00d4ff', '#ffffff'];
+            for (let i = 0; i < 5; i++) {
+                const p = document.createElement('div');
+                p.className = 'particle';
+                const size = Math.random() * 6 + 4;
+                p.style.width = size + 'px';
+                p.style.height = size + 'px';
+                p.style.background = colors[Math.floor(Math.random() * colors.length)];
+                p.style.left = (Math.random() * 100) + 'vw';
+                p.style.top = (Math.random() * 100) + 'vh';
+                
+                document.body.appendChild(p);
+
+                const anim = p.animate([
+                    { transform: 'scale(0) translateY(0)', opacity: 0 },
+                    { transform: 'scale(1.5) translateY(-50px)', opacity: 1, offset: 0.2 },
+                    { transform: 'scale(0) translateY(-100px)', opacity: 0 }
+                ], { duration: 1500, easing: 'ease-out' });
+
+                anim.onfinish = () => p.remove();
+            }
+        }
+
+        function checkFinal() {
+            const win = Object.entries(boardState).every(([orb, pid]) => orb == planetData.find(p => p.id === pid).order);
+            if (win) {
+                document.getElementById('win-screen').classList.add('active');
+                // เริ่มเอฟเฟกต์ฟุ้งกระจายรัวๆ
+                fireworkTimer = setInterval(spawnParticle, 150);
+            } else {
+                document.getElementById('wrong-screen').classList.add('active');
+            }
+        }
+
+        function stopWinEffect() {
+            clearInterval(fireworkTimer);
+            location.reload();
+        }
+
+        function resetGame() {
+            boardState = {};
+            selectedId = null;
+            document.querySelectorAll('.slot').forEach(s => { s.innerHTML = ''; s.style.borderStyle = 'dashed'; });
+            document.querySelectorAll('.planet-card').forEach(c => c.classList.remove('placed', 'selected'));
+            document.getElementById('status').innerText = "มาลองกันใหม่อีกครั้ง!";
+            document.getElementById('check-btn').disabled = true;
+            closeOverlay('wrong-screen');
+        }
+
+        function closeOverlay(id) {
+            document.getElementById(id).classList.remove('active');
+        }
+
+        init();
+    </script>
+</body>
+</html>
